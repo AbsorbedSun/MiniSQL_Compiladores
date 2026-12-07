@@ -14,6 +14,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
 
 #define NSTACK 256
 #define NPROG  4000
@@ -439,25 +443,69 @@ static int ancho(const char *s)                /* ancho visible (cuenta letras U
     return n;
 }
 
-static void celda_txt(const char *s, int w, int izquierda)
+static void celda_txt(FILE *fp, const char *s, int w, int izquierda)
 {
     int pad = w - ancho(s), i;
-    putchar(' ');
-    if (!izquierda) for (i = 0; i < pad; i++) putchar(' ');
-    fputs(s, stdout);
-    if (izquierda)  for (i = 0; i < pad; i++) putchar(' ');
-    fputs(" |", stdout);
+    fputc(' ', fp);
+    if (!izquierda) for (i = 0; i < pad; i++) fputc(' ', fp);
+    fputs(s, fp);
+    if (izquierda)  for (i = 0; i < pad; i++) fputc(' ', fp);
+    fputs(" |", fp);
 }
 
-static void separador(int *w, int n)
+static void separador(FILE *fp, int *w, int n)
 {
     int j, k;
-    putchar('+');
+    fputc('+', fp);
     for (j = 0; j < n; j++) {
-        for (k = 0; k < w[j] + 2; k++) putchar('-');
-        putchar('+');
+        for (k = 0; k < w[j] + 2; k++) fputc('-', fp);
+        fputc('+', fp);
     }
-    putchar('\n');
+    fputc('\n', fp);
+}
+
+/* Imprime el resultado de un SELECT como tabla con bordes en fp
+ * (stdout o el archivo .tbl): asi la pantalla y el archivo son iguales.
+ * contar = 1 para COUNT(*): una sola celda con nsel.                  */
+static void imprimir_resultado(FILE *fp, Tabla *t, int *idx, int n,
+                               Fila **sel, int nsel, int contar)
+{
+    int w[MAXCOLS], i, j;
+    char buf[40];
+
+    if (contar) {
+        sprintf(buf, "%d", nsel);
+        w[0] = ancho(buf) > 5 ? ancho(buf) : 5;
+        separador(fp, w, 1);
+        fputc('|', fp); celda_txt(fp, "count", w[0], 1); fputc('\n', fp);
+        separador(fp, w, 1);
+        fputc('|', fp); celda_txt(fp, buf, w[0], 0);     fputc('\n', fp);
+        separador(fp, w, 1);
+        fprintf(fp, "(1 fila)\n");
+        return;
+    }
+    for (j = 0; j < n; j++) {                  /* anchos de columna */
+        w[j] = ancho(t->cols[idx[j]].nombre);
+        for (i = 0; i < nsel; i++) {
+            int k = ancho(texto(sel[i]->celdas[idx[j]], buf));
+            if (k > w[j]) w[j] = k;
+        }
+    }
+    separador(fp, w, n);
+    fputc('|', fp);
+    for (j = 0; j < n; j++)
+        celda_txt(fp, t->cols[idx[j]].nombre, w[j], 1);
+    fputc('\n', fp);
+    separador(fp, w, n);
+    for (i = 0; i < nsel; i++) {
+        fputc('|', fp);
+        for (j = 0; j < n; j++)
+            celda_txt(fp, texto(sel[i]->celdas[idx[j]], buf), w[j],
+                      t->cols[idx[j]].tipo == C_TEXT);
+        fputc('\n', fp);
+    }
+    separador(fp, w, n);
+    fprintf(fp, "(%d fila%s)\n", nsel, S(nsel));
 }
 
 /* Comparador para ORDER BY: NULL va primero; empates por orden de insercion */
@@ -481,6 +529,62 @@ static int cmp_filas(const void *a, const void *b)
     return r;
 }
 
+/* ---- resultado de cada SELECT en salidas/consultaN.tbl ----
+ * Formato: un encabezado (numero, fecha, tabla y texto de la consulta)
+ * y despues la misma tabla con bordes que se ve en pantalla.          */
+#define DIR_SALIDAS "salidas"
+static int nconsulta = -1;                     /* -1 = aun no se calcula */
+
+static int siguiente_consulta(void)            /* continua la numeracion */
+{
+    DIR *d;
+    struct dirent *e;
+    int n;
+    if (nconsulta < 0) {
+        nconsulta = 0;
+        mkdir(DIR_SALIDAS, 0755);              /* si ya existe, no pasa nada */
+        if ((d = opendir(DIR_SALIDAS)) != NULL) {
+            while ((e = readdir(d)) != NULL)
+                if (sscanf(e->d_name, "consulta%d.tbl", &n) == 1 && n > nconsulta)
+                    nconsulta = n;
+            closedir(d);
+        }
+    }
+    return ++nconsulta;
+}
+
+static void raya(FILE *fp)
+{
+    int i;
+    for (i = 0; i < 64; i++) fputc('=', fp);
+    fputc('\n', fp);
+}
+
+static void guardar_tbl(Tabla *t, int *idx, int n, Fila **sel, int nsel, int contar)
+{
+    char nombre[64], fecha[32];
+    time_t ahora = time(0);
+    FILE *fp;
+    int k = siguiente_consulta();
+
+    sprintf(nombre, "%s/consulta%d.tbl", DIR_SALIDAS, k);
+    if ((fp = fopen(nombre, "w")) == NULL) {
+        warning("no puedo escribir el archivo", nombre);
+        return;
+    }
+    strftime(fecha, sizeof(fecha), "%Y-%m-%d %H:%M:%S", localtime(&ahora));
+    raya(fp);
+    fprintf(fp, " MiniSQL - Consulta %d\n", k);
+    fprintf(fp, " Fecha    : %s\n", fecha);
+    fprintf(fp, " Tabla    : %s\n", t->nombre);
+    fprintf(fp, " Consulta : %s\n", texto_consulta());
+    raya(fp);
+    fputc('\n', fp);
+    imprimir_resultado(fp, t, idx, n, sel, nsel, contar);
+    fclose(fp);
+    MSG("Resultado guardado en %s\n", nombre);
+}
+
 /* SELECT.  En la pila: nombres de las columnas pedidas.
  * Operandos: [0]=codigo de WHERE (o 0)  [1]=fin  [2]=tabla  [3]=ncols
  *            [4]=columna de ORDER BY (o 0)  [5]=1 si DESC
@@ -492,8 +596,8 @@ void selectcode(void)
     int ncols = LEEI(pc[3]), desc = LEEI(pc[5]);
     Tabla *t;
     Fila *f, **sel;
-    char *nom[MAXCOLS], buf[40];
-    int idx[MAXCOLS], w[MAXCOLS], n, nsel = 0, i, j;
+    char *nom[MAXCOLS];
+    int idx[MAXCOLS], n, nsel = 0, i;
 
     t = obtener_tabla(s);
     if (ncols > MAXCOLS)
@@ -529,14 +633,8 @@ void selectcode(void)
     cur_fila = 0;
 
     if (ncols < 0) {                           /* COUNT(*): una sola celda */
-        sprintf(buf, "%d", nsel);
-        w[0] = ancho(buf) > 5 ? ancho(buf) : 5;
-        separador(w, 1);
-        fputs("|", stdout); celda_txt("count", w[0], 1); putchar('\n');
-        separador(w, 1);
-        fputs("|", stdout); celda_txt(buf, w[0], 0);    putchar('\n');
-        separador(w, 1);
-        printf("(1 fila)\n");
+        imprimir_resultado(stdout, t, idx, 0, sel, nsel, 1);
+        guardar_tbl(t, idx, 0, sel, nsel, 1);
         free(sel);
         pc = fin;
         return;
@@ -544,28 +642,8 @@ void selectcode(void)
     if (ordcol)
         qsort(sel, nsel, sizeof(Fila *), cmp_filas);
 
-    for (j = 0; j < n; j++) {                  /* anchos de columna */
-        w[j] = ancho(t->cols[idx[j]].nombre);
-        for (i = 0; i < nsel; i++) {
-            int k = ancho(texto(sel[i]->celdas[idx[j]], buf));
-            if (k > w[j]) w[j] = k;
-        }
-    }
-    separador(w, n);
-    putchar('|');
-    for (j = 0; j < n; j++)
-        celda_txt(t->cols[idx[j]].nombre, w[j], 1);
-    putchar('\n');
-    separador(w, n);
-    for (i = 0; i < nsel; i++) {
-        putchar('|');
-        for (j = 0; j < n; j++)
-            celda_txt(texto(sel[i]->celdas[idx[j]], buf), w[j],
-                      t->cols[idx[j]].tipo == C_TEXT);
-        putchar('\n');
-    }
-    separador(w, n);
-    printf("(%d fila%s)\n", nsel, S(nsel));
+    imprimir_resultado(stdout, t, idx, n, sel, nsel, 0);
+    guardar_tbl(t, idx, n, sel, nsel, 0);
     free(sel);
     pc = fin;                                  /* seguir con la siguiente sentencia */
 }

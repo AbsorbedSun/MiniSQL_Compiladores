@@ -22,6 +22,7 @@
 int  yylex(void);
 void yyerror(char *s);
 void init(void);
+void nueva_sentencia(void);
 extern int lexerr, hubo_error;   /* banderas de error (se definen abajo) */
 %}
 
@@ -58,7 +59,8 @@ extern int lexerr, hubo_error;   /* banderas de error (se definen abajo) */
 list:     /* nada */
         | list ';'
         | list stmt ';'   { code(STOP); return 1; }
-        | list error ';'  { yyerrok; initcode(); lexerr = 0; hubo_error = 0; }
+        | list error ';'  { yyerrok; initcode(); lexerr = 0; hubo_error = 0;
+                            nueva_sentencia(); }
         ;
 
 stmt:     create | drop | insert | select | update | delete
@@ -222,12 +224,58 @@ int     hubo_error = 0;          /* hubo error de sintaxis          */
 
 /* ---------------- analizador lexico (a mano, como en hoc) -------- */
 
-static int follow(int expect, int ifyes, int ifno)  /* mira un caracter adelante */
+/* Texto de la sentencia actual: se guarda mientras se lee, para
+ * escribirlo en el encabezado de salidas/consultaN.tbl              */
+static char qbuf[2048];
+static int  qlen = 0;
+static int  qnueva = 1;                /* 1 = el siguiente token inicia sentencia */
+
+static int lee(void)                   /* getc que ademas guarda el texto */
 {
     int c = getc(fin);
+    if (c != EOF && qlen < (int)sizeof(qbuf) - 1)
+        qbuf[qlen++] = c;
+    return c;
+}
+
+static void devuelve(int c)            /* ungetc que tambien lo quita     */
+{
+    if (c == EOF)
+        return;
+    ungetc(c, fin);
+    if (qlen > 0)
+        qlen--;
+}
+
+void nueva_sentencia(void)             /* lo llama run() tras cada ';'    */
+{
+    qnueva = 1;
+}
+
+char *texto_consulta(void)             /* la sentencia en una sola linea  */
+{
+    int i, k = 0;
+    static char out[sizeof(qbuf)];
+    for (i = 0; i < qlen; i++) {
+        char c = qbuf[i];
+        if (c == '\n' || c == '\r' || c == '\t')
+            c = ' ';
+        if (c == ' ' && (k == 0 || out[k - 1] == ' '))
+            continue;                  /* colapsar espacios               */
+        out[k++] = c;
+    }
+    while (k > 0 && out[k - 1] == ' ')
+        k--;
+    out[k] = '\0';
+    return out;
+}
+
+static int follow(int expect, int ifyes, int ifno)  /* mira un caracter adelante */
+{
+    int c = lee();
     if (c == expect)
         return ifyes;
-    ungetc(c, fin);
+    devuelve(c);
     return ifno;
 }
 
@@ -243,13 +291,13 @@ int yylex(void)
     int c;
 
     for (;;) {                         /* saltar blancos y comentarios -- */
-        while ((c = getc(fin)) == ' ' || c == '\t' || c == '\r' || c == '\n')
+        while ((c = lee()) == ' ' || c == '\t' || c == '\r' || c == '\n')
             if (c == '\n')
                 lineno++;
         if (c == '-') {
-            int c2 = getc(fin);
+            int c2 = lee();
             if (c2 == '-') {           /* comentario hasta fin de linea */
-                while ((c = getc(fin)) != '\n' && c != EOF)
+                while ((c = lee()) != '\n' && c != EOF)
                     ;
                 if (c == '\n')
                     lineno++;
@@ -257,26 +305,31 @@ int yylex(void)
                     return 0;
                 continue;
             }
-            ungetc(c2, fin);
+            devuelve(c2);
         }
         break;
     }
     if (c == EOF)
         return 0;
+    if (qnueva) {                      /* primer token de la sentencia:   */
+        qlen = 0;                      /* se descartan blancos y comentarios */
+        qbuf[qlen++] = c;
+        qnueva = 0;
+    }
 
     if (isdigit(c)) {                  /* NUMERO: 12  o  3.14 */
         char nb[64];
         int k = 0;
         do {
             if (k < 62) nb[k++] = c;
-            c = getc(fin);
+            c = lee();
         } while (isdigit(c));
         if (c == '.') {
             nb[k++] = c;
-            while (isdigit(c = getc(fin)))
+            while (isdigit(c = lee()))
                 if (k < 62) nb[k++] = c;
         }
-        ungetc(c, fin);
+        devuelve(c);
         nb[k] = '\0';
         yylval.sym = instalar_cte(NUMBER);
         yylval.sym->u.num = atof(nb);
@@ -290,9 +343,9 @@ int yylex(void)
             if (p >= sbuf + sizeof(sbuf) - 1)
                 return lexerror("identificador demasiado largo");
             *p++ = tolower(c);         /* SQL no distingue mayusculas   */
-            c = getc(fin);
+            c = lee();
         } while (c != EOF && (isalnum(c) || c == '_'));
-        ungetc(c, fin);
+        devuelve(c);
         *p = '\0';
         if ((s = lookup(sbuf)) == 0)
             s = install(sbuf, UNDEF);
@@ -304,13 +357,13 @@ int yylex(void)
         char sbuf[256];
         int k = 0;
         for (;;) {
-            c = getc(fin);
+            c = lee();
             if (c == '\'') {
-                int c2 = getc(fin);
+                int c2 = lee();
                 if (c2 == '\'') { c = '\''; }      /* comilla escapada   */
-                else { ungetc(c2, fin); break; }
+                else { devuelve(c2); break; }
             } else if (c == '\n' || c == EOF) {
-                ungetc(c, fin);
+                devuelve(c);
                 lexerror("cadena sin cerrar");
                 return ';';            /* damos por terminada la sentencia
                                           para no tragarnos la siguiente */
@@ -327,10 +380,10 @@ int yylex(void)
 
     switch (c) {                       /* OPERADORES de 1 o 2 caracteres */
     case '=':  return EQ;
-    case '<':  { int c2 = getc(fin);
+    case '<':  { int c2 = lee();
                  if (c2 == '=') return LE;
                  if (c2 == '>') return NE;
-                 ungetc(c2, fin); return LT; }
+                 devuelve(c2); return LT; }
     case '>':  return follow('=', GE, GT);
     case '!':  return follow('=', NE, '!');
     default:   return c;               /* ( ) , ; + - * /  etc.         */
@@ -438,6 +491,7 @@ void run(void)                         /* ejecutar hasta fin de archivo   */
         }
     }
     initcode();
+    nueva_sentencia();
     for (;;) {
         if (interactivo()) {
             printf("sql> ");
@@ -458,6 +512,7 @@ void run(void)                         /* ejecutar hasta fin de archivo   */
         hubo_error = 0;
         lexerr = 0;
         initcode();
+        nueva_sentencia();
     }
 }
 

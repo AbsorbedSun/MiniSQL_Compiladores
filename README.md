@@ -17,6 +17,7 @@ con la misma arquitectura que **hoc6** del curso:
 | `Makefile` | `Makefile`        | Usa `yacc`/`byacc` del sistema o el `oyacc` de `../herramientas/yacc` |
 | `ejemplo.sql` | —              | Demostración de todo el CRUD |
 | `ejemplo2.sql` | —             | Demostración de `ORDER BY`, `COUNT(*)`, `SAVE` y `LOAD` |
+| `salidas/`  | —              | Se crea al ejecutar: un `consultaN.tbl` por cada `SELECT` |
 
 ## 2. Compilar y ejecutar
 
@@ -51,6 +52,36 @@ SAVE 'archivo.sql';     LOAD 'archivo.sql';    -- guardar / recuperar la base
 `SAVE` escribe la base como un **script SQL** (`CREATE TABLE` + un `INSERT` por fila) y `LOAD`
 lo ejecuta con el propio intérprete, así que el respaldo es legible y editable. Si un error de
 ejecución ocurre durante un `LOAD` (por ejemplo, la tabla ya existe), la carga se interrumpe.
+
+### Resultados de las consultas: `salidas/consultaN.tbl`
+
+Cada `SELECT` (también `COUNT(*)`) guarda su resultado en la subcarpeta `salidas/`, con un
+archivo distinto por consulta: `consulta1.tbl`, `consulta2.tbl`, … La carpeta se crea sola y la
+numeración continúa entre ejecuciones (si ya existe `consulta8.tbl`, la siguiente es la 9); para
+empezar de nuevo basta con borrar la carpeta. Un `SELECT` con error no genera archivo.
+
+```
+================================================================
+ MiniSQL - Consulta 2
+ Fecha    : 2026-12-07 17:44:44
+ Tabla    : alumnos
+ Consulta : SELECT nombre, promedio FROM alumnos WHERE promedio >= 8 ORDER BY promedio DESC;
+================================================================
+
++--------+----------+
+| nombre | promedio |
++--------+----------+
+| Ana    |      9.5 |
+| Jose   |     8.75 |
++--------+----------+
+(2 filas)
+```
+
+El encabezado dice el número de consulta, la fecha y hora, la tabla y el texto exacto de la
+consulta; debajo va la misma tabla con bordes que se ve en pantalla. Ambas salidas las produce
+una sola función, `imprimir_resultado(FILE *fp, ...)` en `code.c`, que se llama una vez con
+`stdout` y otra con el archivo. El texto de la consulta lo va guardando el analizador léxico
+(`lee()` / `devuelve()` en `sql.y`) y el archivo lo escribe `guardar_tbl()` al final de `selectcode`.
 
 Expresiones (en `WHERE`, `SET` y `VALUES`): números, textos, `NULL`, columnas, `+ - * /`,
 `= <> != < <= > >=`, `AND OR NOT`, `IS NULL`, `IS NOT NULL` y paréntesis.

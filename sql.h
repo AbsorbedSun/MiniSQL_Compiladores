@@ -96,6 +96,7 @@ void  execute(Inst *p);
 void  listar_codigo(void);             /* muestra el codigo objeto      */
 
 /* errores (sql.y) */
+char *texto_consulta(void);            /* texto de la sentencia (sql.y) */
 void execerror(char *s, char *t);
 void warning(char *s, char *t);
 
