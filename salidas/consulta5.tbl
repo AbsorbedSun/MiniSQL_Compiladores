@@ -1,0 +1,22 @@
+================================================================
+ MiniSQL - Consulta 5
+ Fecha    : 2026-12-08 09:05:23
+ Tabla    : pelicula
+ Consulta : SELECT * FROM pelicula;
+================================================================
+
++--------------------------+-----------------------+------+
+| titulo                   | director              | anio |
++--------------------------+-----------------------+------+
+| El Padrino               | Francis Ford Coppola  | 1972 |
+| Pulp Fiction             | Quentin Tarantino     | 1994 |
+| Titanic                  | James Cameron         | 1997 |
+| Inception                | Christopher Nolan     | 2010 |
+| Parasite                 | Bong Joon-ho          | 2019 |
+| Jurassic Park            | Steven Spielberg      | 1993 |
+| Pan's Labyrinth          | Guillermo del Toro    | 2006 |
+| Gravity                  | Alfonso Cuaron        | 2013 |
+| Amores Perros            | Alejandro G. Inarritu | 2000 |
+| The Shawshank Redemption | Frank Darabont        | 1994 |
++--------------------------+-----------------------+------+
+(10 filas)

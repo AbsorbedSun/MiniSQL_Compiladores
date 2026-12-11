@@ -1,0 +1,22 @@
+================================================================
+ MiniSQL - Consulta 8
+ Fecha    : 2026-12-08 09:06:40
+ Tabla    : perro
+ Consulta : SELECT * FROM perro;
+================================================================
+
++----------+------------------+--------+------+
+| nombre   | raza             | genero | edad |
++----------+------------------+--------+------+
+| Firulais | Labrador         | Macho  |    0 |
+| Luna     | Pastor Aleman    | Hembra |    3 |
+| Rocky    | Bulldog          | Macho  |    7 |
+| Nala     | Golden Retriever | Hembra |    0 |
+| Max      | Beagle           | Macho  |    4 |
+| Mia      | Chihuahua        | Hembra |    6 |
+| Toby     | Poodle           | Macho  |    8 |
+| Bella    | Husky Siberiano  | Hembra |    1 |
+| Zeus     | Rottweiler       | Macho  |    9 |
+| Canela   | Cocker Spaniel   | Hembra |    5 |
++----------+------------------+--------+------+
+(10 filas)

@@ -1,0 +1,16 @@
+================================================================
+ MiniSQL - Consulta 13
+ Fecha    : 2026-12-08 09:07:26
+ Tabla    : pelicula
+ Consulta : SELECT * FROM pelicula WHERE anio > 2000;
+================================================================
+
++-----------------+--------------------+------+
+| titulo          | director           | anio |
++-----------------+--------------------+------+
+| Inception       | Christopher Nolan  | 2010 |
+| Parasite        | Bong Joon-ho       | 2019 |
+| Pan's Labyrinth | Guillermo del Toro | 2006 |
+| Gravity         | Alfonso Cuaron     | 2013 |
++-----------------+--------------------+------+
+(4 filas)

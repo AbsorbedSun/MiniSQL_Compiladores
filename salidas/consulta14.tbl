@@ -1,0 +1,22 @@
+================================================================
+ MiniSQL - Consulta 14
+ Fecha    : 2026-12-08 09:07:33
+ Tabla    : articulo
+ Consulta : SELECT * FROM articulo;
+================================================================
+
++--------------------+----------+----------+-------------------------------------+
+| nombre             | precio   | cantidad | descripcion                         |
++--------------------+----------+----------+-------------------------------------+
+| Laptop             | 15999.75 |       10 | Laptop 15 pulgadas, 16 GB de RAM    |
+| Mouse inalambrico  |    249.5 |       50 | Mouse optico con receptor USB       |
+| Teclado mecanico   |   899.25 |       25 | Teclado con switches azules         |
+| Monitor            |     3499 |       15 | Monitor LED de 24 pulgadas          |
+| Audifonos          |   599.75 |       40 | Audifonos con microfono             |
+| Memoria USB        |      149 |      100 | Memoria USB de 64 GB                |
+| Webcam             |    799.5 |       20 | Camara web Full HD                  |
+| Impresora          |     2399 |        8 | Impresora multifuncional de tinta   |
+| Disco duro externo |  1299.25 |       30 | Disco duro portatil de 1 TB         |
+| Bocinas            |   449.75 |       35 | Bocinas estereo con cable de 3.5 mm |
++--------------------+----------+----------+-------------------------------------+
+(10 filas)

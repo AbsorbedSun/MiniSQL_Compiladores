@@ -1,0 +1,22 @@
+================================================================
+ MiniSQL - Consulta 10
+ Fecha    : 2026-12-08 09:07:01
+ Tabla    : libro
+ Consulta : SELECT * FROM libro;
+================================================================
+
++--------------------------+----------------------------+----------------------------+------+
+| autor                    | editorial                  | titulo                     | anio |
++--------------------------+----------------------------+----------------------------+------+
+| Gabriel Garcia Marquez   | Sudamericana               | Cien anios de soledad      | 1967 |
+| Miguel de Cervantes      | Francisco de Robles        | Don Quijote de la Mancha   | 1605 |
+| Octavio Paz              | Fondo de Cultura Economica | El laberinto de la soledad | 1950 |
+| Juan Rulfo               | Fondo de Cultura Economica | Pedro Paramo               | 1955 |
+| George Orwell            | Secker and Warburg         | 1984                       | 1949 |
+| Antoine de Saint-Exupery | Reynal and Hitchcock       | El principito              | 1943 |
+| Isabel Allende           | Plaza y Janes              | La casa de los espiritus   | 1982 |
+| Carlos Fuentes           | Joaquin Mortiz             | La muerte de Artemio Cruz  | 1962 |
+| Laura Esquivel           | Planeta                    | Como agua para chocolate   | 1989 |
+| Jorge Luis Borges        | Sur                        | Ficciones                  | 1944 |
++--------------------------+----------------------------+----------------------------+------+
+(10 filas)
